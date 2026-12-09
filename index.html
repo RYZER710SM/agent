@@ -1,0 +1,2347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Agent Huss: Save Huss Huss Valley — 3D Spy Adventure</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #0f172a;
+    }
+    .roblox-font {
+      font-family: 'Fredoka', 'Inter', sans-serif;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      cursor: crosshair;
+    }
+    .roblox-btn {
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.28);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+    }
+    .roblox-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
+    }
+    .roblox-btn:hover {
+      filter: brightness(1.06);
+    }
+    .glass-hud {
+      background: rgba(15, 23, 42, 0.82);
+      backdrop-filter: blur(10px);
+      border: 2px solid rgba(255, 255, 255, 0.15);
+    }
+    .weapon-slot-active {
+      border-color: #38bdf8 !important;
+      background: rgba(14, 165, 233, 0.28) !important;
+      transform: translateY(-4px);
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.35);
+    }
+    @keyframes floatBob {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    .animate-bob {
+      animation: floatBob 2.2s ease-in-out infinite;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(12px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .modal-pop {
+      animation: popIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="relative w-full h-full overflow-hidden text-white">
+
+  <!-- 3D WebGL Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- CENTER AIMING RETICLE (Visible during gameplay) -->
+  <div id="crosshair" class="hidden fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none flex items-center justify-center">
+    <div class="w-6 h-6 rounded-full border-2 border-sky-300/80 flex items-center justify-center shadow">
+      <div class="w-1.5 h-1.5 rounded-full bg-amber-400"></div>
+    </div>
+  </div>
+
+  <!-- TOP HUD BAR -->
+  <header id="topHud" class="hidden fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-4 pointer-events-none">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-start justify-between gap-2">
+      <!-- Left: Agent Identity, Mission Progress & Mouse Lock Status -->
+      <div class="flex flex-col gap-2 pointer-events-auto">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Agent Badge -->
+          <div class="glass-hud rounded-2xl px-3 py-1.5 flex items-center gap-2.5 shadow-lg">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center font-black text-white shadow-inner border border-white/30">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </div>
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-sky-300">Agent Huss</div>
+              <div id="hudRankText" class="roblox-font text-sm sm:text-base font-bold text-white leading-tight">Rookie Spy</div>
+            </div>
+          </div>
+
+          <!-- Active Mission Selector Pill -->
+          <button
+            id="btnOpenMissionLog"
+            type="button"
+            class="roblox-btn glass-hud rounded-2xl px-3.5 py-1.5 flex items-center gap-2.5 shadow-lg hover:border-amber-400/70 text-left"
+          >
+            <div class="w-8 h-8 rounded-xl bg-amber-400/20 border border-amber-400/50 text-amber-300 flex items-center justify-center font-black text-sm">
+              M<span id="hudMissionNum">1</span>
+            </div>
+            <div>
+              <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1">
+                <span id="hudMissionTitle">Mission 1: Village Rescue</span>
+                <span class="text-white/60">▾</span>
+              </div>
+              <div id="hudObjectiveText" class="text-xs font-bold text-white leading-tight">
+                Rescued: 0 / 5 Villagers
+              </div>
+            </div>
+          </button>
+
+          <!-- Shield / Gadget Energy -->
+          <div class="hidden md:flex glass-hud rounded-2xl px-3.5 py-2 items-center gap-2.5 shadow-lg">
+            <div>
+              <div class="flex items-center justify-between gap-4 text-[10px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
+                <span>Spy Shield</span>
+                <span id="hudStealthPct">100%</span>
+              </div>
+              <div class="w-24 h-2.5 bg-slate-800 rounded-full overflow-hidden border border-white/10">
+                <div id="hudStealthBar" class="h-full bg-gradient-to-r from-emerald-400 to-sky-400 rounded-full transition-all duration-300" style="width: 100%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pointer Lock Status Pill -->
+        <div class="flex items-center gap-2">
+          <button
+            id="btnMouseLockStatus"
+            type="button"
+            class="glass-hud rounded-full px-3 py-1 text-[11px] font-bold flex items-center gap-2 text-sky-200 hover:border-sky-400 transition shadow"
+          >
+            <span id="mouseLockDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+            <span id="mouseLockText">Click Screen to Lock Mouse (3D Look & Fire)</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right: Mini Compass Radar + Quick Warp + Sound Toggle -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <!-- Mini Radar / Compass -->
+        <div class="glass-hud rounded-2xl px-3 py-1.5 flex items-center gap-2.5 shadow-lg">
+          <div class="relative w-9 h-9 rounded-full bg-slate-900 border-2 border-sky-400/50 flex items-center justify-center shrink-0">
+            <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
+            <div id="compassNeedle" class="absolute inset-0 flex items-start justify-center transition-transform duration-100">
+              <div class="w-2 h-2.5 bg-amber-400 rounded-t-full -mt-0.5 shadow"></div>
+            </div>
+          </div>
+          <div class="hidden sm:block">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Objective Radar</div>
+            <div id="hudNearestTarget" class="text-xs font-bold text-amber-300 truncate max-w-[165px]">Riverside Cottage (18m)</div>
+          </div>
+        </div>
+
+        <!-- Quick Travel / Next Objective Button -->
+        <button
+          id="btnQuickTravel"
+          type="button"
+          class="roblox-btn px-3.5 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xs sm:text-sm flex items-center gap-1.5 border-2 border-amber-200"
+        >
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+          <span class="hidden sm:inline">Next Objective</span>
+          <span class="sm:hidden">Warp</span>
+        </button>
+
+        <!-- Sound Effects Toggle -->
+        <button
+          id="btnToggleSound"
+          type="button"
+          aria-label="Toggle Sound"
+          class="roblox-btn p-2.5 rounded-2xl glass-hud text-white hover:bg-slate-800"
+        >
+          <svg id="iconSoundOn" class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="iconSoundOff" class="w-5 h-5 text-rose-400 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- FLOATING PROXIMITY PROMPT (When Agent Huss is near a villager, door, or vault) -->
+  <div id="proximityBanner" class="hidden fixed bottom-36 sm:bottom-32 left-1/2 -translate-x-1/2 z-20 pointer-events-auto">
+    <button
+      id="btnInteractPrompt"
+      type="button"
+      class="roblox-btn animate-bob px-5 py-3 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-sm sm:text-base flex items-center gap-2.5 border-2 border-white shadow-2xl"
+    >
+      <span class="px-2 py-0.5 rounded-lg bg-slate-950 text-emerald-300 text-xs font-extrabold">E / TAP</span>
+      <span id="proximityBannerText">Rescue Villager!</span>
+    </button>
+  </div>
+
+  <!-- BOTTOM HUD: 4-WEAPON SPY ARSENAL BAR + CONTROLS -->
+  <div id="bottomControls" class="hidden fixed bottom-2.5 left-2.5 right-2.5 sm:bottom-4 sm:left-4 sm:right-4 z-20 flex flex-col items-center gap-2 pointer-events-none">
+    <!-- 4-Weapon Gadget Hotbar (Keys 1 - 4) -->
+    <div class="glass-hud rounded-2xl p-1.5 flex items-center gap-1.5 sm:gap-2 pointer-events-auto shadow-2xl">
+      <button type="button" data-weapon-idx="0" class="weapon-slot weapon-slot-active rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 border-2 border-white/15 bg-slate-900/80 flex items-center gap-2 transition">
+        <span class="w-5 h-5 rounded-md bg-sky-500 text-slate-950 font-black text-xs flex items-center justify-center">1</span>
+        <div class="text-left">
+          <div class="text-[11px] sm:text-xs font-extrabold text-sky-300 leading-none">Bubble-Net</div>
+          <div class="hidden sm:block text-[9px] text-slate-400 mt-0.5">Trap Bots & Locks</div>
+        </div>
+      </button>
+
+      <button type="button" data-weapon-idx="1" class="weapon-slot rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 border-2 border-white/15 bg-slate-900/80 flex items-center gap-2 transition">
+        <span class="w-5 h-5 rounded-md bg-cyan-300 text-slate-950 font-black text-xs flex items-center justify-center">2</span>
+        <div class="text-left">
+          <div class="text-[11px] sm:text-xs font-extrabold text-cyan-200 leading-none">Freeze Ray</div>
+          <div class="hidden sm:block text-[9px] text-slate-400 mt-0.5">Chill Lasers & Bots</div>
+        </div>
+      </button>
+
+      <button type="button" data-weapon-idx="2" class="weapon-slot rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 border-2 border-white/15 bg-slate-900/80 flex items-center gap-2 transition">
+        <span class="w-5 h-5 rounded-md bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center">3</span>
+        <div class="text-left">
+          <div class="text-[11px] sm:text-xs font-extrabold text-amber-300 leading-none">EMP Blaster</div>
+          <div class="hidden sm:block text-[9px] text-slate-400 mt-0.5">Zap Vault & Mega-Bot</div>
+        </div>
+      </button>
+
+      <button type="button" data-weapon-idx="3" class="weapon-slot rounded-xl px-2.5 py-1.5 sm:px-3.5 sm:py-2 border-2 border-white/15 bg-slate-900/80 flex items-center gap-2 transition">
+        <span class="w-5 h-5 rounded-md bg-emerald-400 text-slate-950 font-black text-xs flex items-center justify-center">4</span>
+        <div class="text-left">
+          <div class="text-[11px] sm:text-xs font-extrabold text-emerald-300 leading-none">Grapple-Dash</div>
+          <div class="hidden sm:block text-[9px] text-slate-400 mt-0.5">Zip & Pop Cages</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- Bottom Row: Mobile D-Pad / Desktop Controls Hint / Action Buttons -->
+    <div class="w-full flex items-end justify-between">
+      <!-- Left: Virtual D-Pad (Visible on touch/small screens) -->
+      <div class="grid grid-cols-3 gap-1 w-32 h-32 sm:w-36 sm:h-36 pointer-events-auto opacity-85 hover:opacity-100 transition lg:hidden">
+        <div></div>
+        <button type="button" data-dpad="up" class="dpad-btn rounded-xl glass-hud flex items-center justify-center text-white active:bg-sky-500/50">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="18 15 12 9 6 15"/></svg>
+        </button>
+        <div></div>
+        <button type="button" data-dpad="left" class="dpad-btn rounded-xl glass-hud flex items-center justify-center text-white active:bg-sky-500/50">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-[9px] font-bold text-slate-400">MOVE</div>
+        <button type="button" data-dpad="right" class="dpad-btn rounded-xl glass-hud flex items-center justify-center text-white active:bg-sky-500/50">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <div></div>
+        <button type="button" data-dpad="down" class="dpad-btn rounded-xl glass-hud flex items-center justify-center text-white active:bg-sky-500/50">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div></div>
+      </div>
+
+      <!-- Center: Desktop Controls Hint -->
+      <div class="hidden lg:flex mx-auto glass-hud rounded-full px-4 py-1.5 text-xs font-semibold text-slate-300 items-center gap-3">
+        <span><strong class="text-white">Click Canvas</strong> Mouse Lock</span>
+        <span>•</span>
+        <span><strong class="text-white">WASD</strong> Move</span>
+        <span>•</span>
+        <span><strong class="text-white">Left-Click / F</strong> Fire Gadget</span>
+        <span>•</span>
+        <span><strong class="text-white">1-4</strong> Switch Weapon</span>
+        <span>•</span>
+        <span><strong class="text-white">E</strong> Rescue / Open Door</span>
+      </div>
+
+      <!-- Right: Fire Gadget, Jet Sprint & Jump Buttons -->
+      <div class="flex items-end gap-2 pointer-events-auto ml-auto lg:ml-0">
+        <button
+          id="btnTouchFire"
+          type="button"
+          class="roblox-btn px-4 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 border-2 border-white text-slate-950 font-black text-xs sm:text-sm shadow-lg"
+        >
+          FIRE GADGET
+        </button>
+        <button
+          id="btnTouchSprint"
+          type="button"
+          class="roblox-btn px-3.5 py-3.5 rounded-2xl bg-indigo-600/90 border-2 border-indigo-300/60 text-white font-extrabold text-xs sm:text-sm shadow-lg"
+        >
+          SPRINT
+        </button>
+        <button
+          id="btnTouchJump"
+          type="button"
+          class="roblox-btn w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-sky-500/90 border-2 border-sky-200 text-slate-950 font-black text-xs flex flex-col items-center justify-center shadow-lg"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>
+          <span>JUMP</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE SCREEN OVERLAY -->
+  <div id="titleScreen" class="fixed inset-0 z-40 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-pop max-w-xl w-full bg-slate-900/95 border-4 border-sky-400/70 rounded-3xl p-6 sm:p-8 text-center shadow-2xl space-y-5 relative overflow-hidden">
+      <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-300 text-xs font-extrabold uppercase tracking-widest">
+        3D Roblox Spy Adventure • Upgraded Edition
+      </div>
+
+      <div class="space-y-2">
+        <h1 class="roblox-font text-3xl sm:text-5xl font-bold text-white tracking-tight drop-shadow">
+          AGENT HUSS
+        </h1>
+        <div class="roblox-font text-lg sm:text-2xl font-bold text-sky-400">
+          Save Huss Huss Valley & Mayor's Mansion!
+        </div>
+      </div>
+
+      <p class="text-sm sm:text-base text-slate-300 leading-relaxed max-w-md mx-auto">
+        Explore an expanded 3D valley with <strong class="text-emerald-300">8+ houses</strong> and the grand <strong class="text-amber-300">Mayor's Mansion</strong>! Lock your mouse for 3D third-person aiming, switch between <strong class="text-sky-300">4 spy weapons</strong>, and rescue everyone across 3 missions!
+      </p>
+
+      <div class="grid grid-cols-3 gap-2.5 text-xs text-left bg-slate-950/80 p-3.5 rounded-2xl border border-white/10">
+        <div class="space-y-1">
+          <div class="font-extrabold text-sky-400">Mouse Lock 3D</div>
+          <div class="text-slate-400">Click screen to lock cursor & aim freely</div>
+        </div>
+        <div class="space-y-1">
+          <div class="font-extrabold text-amber-400">4 Spy Weapons</div>
+          <div class="text-slate-400">Bubble-Net, Freeze Ray, EMP & Grapple</div>
+        </div>
+        <div class="space-y-1">
+          <div class="font-extrabold text-emerald-400">Mayor's House</div>
+          <div class="text-slate-400">Infiltrate the Mansion & free VIPs</div>
+        </div>
+      </div>
+
+      <button
+        id="btnStartMission"
+        type="button"
+        class="roblox-btn w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 text-slate-950 roblox-font font-bold text-xl sm:text-2xl tracking-wide border-2 border-white shadow-xl"
+      >
+        LAUNCH SPY MISSION
+      </button>
+    </div>
+  </div>
+
+  <!-- MULTI-MISSION LOG & SELECTOR MODAL -->
+  <div id="missionLogModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="modal-pop max-w-lg w-full bg-slate-900 border-4 border-amber-400/80 rounded-3xl overflow-hidden shadow-2xl">
+      <div class="bg-gradient-to-r from-amber-500 to-orange-600 px-5 py-4 flex items-center justify-between text-slate-950">
+        <span class="roblox-font font-bold text-lg">HQ Multi-Mission Briefing</span>
+        <button id="btnCloseMissionLog" type="button" class="px-3 py-1 rounded-xl bg-black/20 hover:bg-black/30 text-xs font-black text-white">
+          Close
+        </button>
+      </div>
+      <div id="missionLogList" class="p-5 space-y-3 max-h-[75vh] overflow-y-auto">
+        <!-- Populated dynamically -->
+      </div>
+    </div>
+  </div>
+
+  <!-- SPY COMMS DECISION & MINI-CHALLENGE MODAL -->
+  <div id="missionModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="modal-pop max-w-xl w-full bg-slate-900 border-4 border-sky-400/80 rounded-3xl overflow-hidden shadow-2xl flex flex-col max-h-[92vh]">
+      <!-- Top Spy Comms Header -->
+      <div class="bg-gradient-to-r from-indigo-600 via-sky-600 to-teal-600 px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-3 h-3 rounded-full bg-emerald-300 animate-ping"></span>
+          <span class="text-xs font-extrabold uppercase tracking-widest text-white">HQ Spy Comms • Tactical Decision</span>
+        </div>
+        <button id="btnCloseMissionModal" type="button" class="px-2.5 py-1 rounded-xl bg-black/25 hover:bg-black/40 text-xs font-bold text-white">
+          Step Back
+        </button>
+      </div>
+
+      <!-- Scrollable Body -->
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-4">
+        <div class="flex items-start gap-3.5 bg-slate-950/80 p-4 rounded-2xl border border-white/10">
+          <div id="modalVillagerBadge" class="w-12 h-12 rounded-2xl bg-amber-400 text-slate-950 font-black text-xl flex items-center justify-center shrink-0 border-2 border-white">
+            !
+          </div>
+          <div class="space-y-1">
+            <div id="modalLocationTag" class="text-[11px] font-extrabold uppercase tracking-wider text-sky-400">Location</div>
+            <h2 id="modalTitle" class="roblox-font text-xl sm:text-2xl font-bold text-white leading-tight">Rescue Villager</h2>
+            <p id="modalStory" class="text-xs sm:text-sm text-slate-300 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- 3 Tactical Spy Decision Choices -->
+        <div id="decisionChoicesContainer" class="space-y-2.5">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Choose Agent Huss's Spy Move:</div>
+          <div id="choiceButtonsList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Mini-Challenge -->
+        <div id="miniChallengeContainer" class="hidden bg-slate-950 border-2 border-amber-400/70 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase bg-amber-400 text-slate-950">
+              Spy Gadget Override!
+            </span>
+            <span id="miniChallengeProgress" class="text-xs font-bold text-sky-300">Step 1 of 3</span>
+          </div>
+
+          <p id="miniChallengePrompt" class="text-xs sm:text-sm text-slate-200 font-medium"></p>
+
+          <div id="sequenceChallengeBox" class="space-y-3">
+            <div class="flex items-center justify-center gap-2 py-2 bg-slate-900 rounded-xl border border-white/10">
+              <span class="text-xs text-slate-400 mr-1">Target Code:</span>
+              <div id="targetCodeDisplay" class="flex items-center gap-2"></div>
+            </div>
+            <div class="grid grid-cols-3 gap-2.5">
+              <button type="button" data-code-btn="HUSS" class="roblox-btn py-3 rounded-xl bg-sky-500 text-slate-950 font-black text-sm border-2 border-white">HUSS</button>
+              <button type="button" data-code-btn="SPY" class="roblox-btn py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-sm border-2 border-white">SPY</button>
+              <button type="button" data-code-btn="ZAP" class="roblox-btn py-3 rounded-xl bg-emerald-400 text-slate-950 font-black text-sm border-2 border-white">ZAP</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Outcome Feedback Banner -->
+        <div id="decisionOutcomeBox" class="hidden rounded-2xl p-4 border-2 space-y-3">
+          <div id="outcomeHeadline" class="roblox-font text-lg sm:text-xl font-bold"></div>
+          <p id="outcomeText" class="text-xs sm:text-sm leading-relaxed"></p>
+          <button
+            id="btnContinueAfterRescue"
+            type="button"
+            class="roblox-btn w-full py-3 rounded-xl bg-emerald-400 text-slate-950 font-black text-sm border-2 border-white"
+          >
+            CONTINUE SPY MISSION
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- VICTORY CELEBRATION MODAL -->
+  <div id="victoryModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="modal-pop max-w-lg w-full bg-slate-900 border-4 border-amber-400 rounded-3xl p-6 sm:p-8 text-center shadow-2xl space-y-5">
+      <div class="w-16 h-16 rounded-3xl bg-gradient-to-br from-amber-300 to-orange-500 text-slate-950 flex items-center justify-center mx-auto shadow-lg border-2 border-white">
+        <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+          <path d="M4 22h16"/>
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+        </svg>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-xs font-extrabold uppercase tracking-widest text-emerald-400">All 3 Missions Completed!</div>
+        <h2 class="roblox-font text-3xl sm:text-4xl font-bold text-white">LEGEND OF HUSS HUSS VALLEY!</h2>
+        <p class="text-sm text-slate-300">
+          You rescued all 5 villagers, liberated the Mayor's Mansion, and overloaded Shadow Baron's Mega-Bot!
+        </p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5 bg-slate-950/90 p-4 rounded-2xl border border-white/10">
+        <div>
+          <div class="text-[11px] font-bold text-slate-400 uppercase">Villagers</div>
+          <div class="roblox-font text-xl font-bold text-emerald-400">5 / 5</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-slate-400 uppercase">Rank</div>
+          <div class="roblox-font text-sm sm:text-base font-bold text-amber-300">Grand Spy</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-slate-400 uppercase">Shield</div>
+          <div id="victoryStealthStat" class="roblox-font text-xl font-bold text-sky-400">100%</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <button
+          id="btnExploreFreeRoam"
+          type="button"
+          class="roblox-btn flex-1 py-3.5 rounded-2xl bg-sky-500 text-slate-950 font-black text-sm border-2 border-white"
+        >
+          FREE ROAM VALLEY
+        </button>
+        <button
+          id="btnReplayMission"
+          type="button"
+          class="roblox-btn flex-1 py-3.5 rounded-2xl bg-amber-400 text-slate-950 font-black text-sm border-2 border-white"
+        >
+          PLAY AGAIN
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toastBanner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-full glass-hud text-xs sm:text-sm font-bold text-amber-300 shadow-lg pointer-events-none"></div>
+
+  <script>
+    /**
+     * AGENT HUSS: SAVE HUSS HUSS VALLEY (UPGRADED EDITION)
+     * - True Pointer Lock / Mouse Lock 3rd-Person Camera + Fallback Orbit
+     * - Expanded 3D Valley with 8+ Houses & Enterable Multi-Wing Mayor's Mansion
+     * - 3-Stage Multi-Mission Campaign + Patrolling Bots + Boss Mega-Bot
+     * - 4 Switchable 3D Spy Gadgets/Weapons with Projectiles & Particle Bursts
+     */
+    (function () {
+      // ==========================================
+      // 1. WEB AUDIO API SYNTHESIZER
+      // ==========================================
+      const SoundFX = {
+        enabled: true,
+        ctx: null,
+        init() {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        },
+        playTone(freq, type, duration, gainVal = 0.12, slideTo = null) {
+          if (!this.enabled) return;
+          this.init();
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+          gain.gain.setValueAtTime(gainVal, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration);
+        },
+        jump() { this.playTone(220, 'square', 0.18, 0.08, 520); },
+        step() { this.playTone(130 + Math.random() * 35, 'triangle', 0.05, 0.035, 80); },
+        commsBeep() {
+          this.playTone(660, 'sine', 0.09, 0.1);
+          setTimeout(() => this.playTone(880, 'sine', 0.14, 0.1), 95);
+        },
+        fireBubble() { this.playTone(360, 'sine', 0.16, 0.11, 780); },
+        fireFreeze() { this.playTone(950, 'triangle', 0.22, 0.09, 320); },
+        fireEmp() { this.playTone(540, 'sawtooth', 0.2, 0.1, 140); },
+        fireGrapple() { this.playTone(280, 'square', 0.18, 0.09, 860); },
+        gadgetZap() { this.playTone(440, 'sawtooth', 0.16, 0.08, 920); },
+        errorBuzz() { this.playTone(180, 'sawtooth', 0.22, 0.1, 110); },
+        rescueFanfare() {
+          [523.25, 659.25, 783.99, 1046.5].forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, 'triangle', 0.24, 0.13), idx * 100);
+          });
+        },
+        victoryGrand() {
+          [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5].forEach((n, idx) => {
+            setTimeout(() => this.playTone(n, 'square', 0.25, 0.1), idx * 115);
+          });
+        }
+      };
+
+      // ==========================================
+      // 2. WEAPONS / SPY GADGETS ARSENAL DATA
+      // ==========================================
+      const WEAPONS = [
+        {
+          id: 'bubble',
+          name: 'Bubble-Net Launcher',
+          color: 0x38bdf8,
+          projectileColor: 0x7dd3fc,
+          speed: 38,
+          cooldown: 0.28,
+          size: 0.45,
+          sound: () => SoundFX.fireBubble(),
+        },
+        {
+          id: 'freeze',
+          name: 'Frost-Freeze Ray',
+          color: 0x22d3ee,
+          projectileColor: 0xa5f3fc,
+          speed: 48,
+          cooldown: 0.34,
+          size: 0.36,
+          sound: () => SoundFX.fireFreeze(),
+        },
+        {
+          id: 'emp',
+          name: 'Electro-EMP Blaster',
+          color: 0xfacc15,
+          projectileColor: 0xfef08a,
+          speed: 34,
+          cooldown: 0.42,
+          size: 0.55,
+          sound: () => SoundFX.fireEmp(),
+        },
+        {
+          id: 'grapple',
+          name: 'Turbo-Grapple & Dash',
+          color: 0x10b981,
+          projectileColor: 0x6ee7b7,
+          speed: 52,
+          cooldown: 0.55,
+          size: 0.32,
+          sound: () => SoundFX.fireGrapple(),
+        },
+      ];
+
+      // ==========================================
+      // 3. MULTI-MISSION & RESCUE DATA (3 MISSIONS, 5 VILLAGERS + BOSS)
+      // ==========================================
+      const CAMPAIGN_MISSIONS = [
+        {
+          num: 1,
+          title: 'Mission 1: Village Houses Rescue',
+          summary: 'Free 3 villagers trapped in the Riverside Cottage, Bakery House, and Clocktower House!',
+          completed: false,
+        },
+        {
+          num: 2,
+          title: "Mission 2: Infiltrate Mayor's House",
+          summary: "Enter the grand Mayor's Mansion on the North Hill, bypass security bots, and free Mayor Sunny & Inventor Pip!",
+          completed: false,
+        },
+        {
+          num: 3,
+          title: "Mission 3: Baron's Mega-Bot Showdown",
+          summary: "Use your Spy Weapons (1-4) in the Mayor's Courtyard to overload Shadow Baron's Mega-Bot!",
+          completed: false,
+        },
+      ];
+
+      const RESCUE_TARGETS = [
+        // --- MISSION 1 TARGETS (3 Village Houses) ---
+        {
+          id: 'v1',
+          missionNum: 1,
+          villagerName: 'Chef Bramble',
+          locationName: 'Bakery House Porch',
+          shirtColor: 0xf97316,
+          pantsColor: 0x1e293b,
+          hatColor: 0xffffff,
+          trapPos: { x: -24, z: -14 },
+          plazaPos: { x: -4.5, z: 4.5 },
+          rescued: false,
+          story:
+            'Shadow Baron locked Chef Bramble inside a laser-pastry cage right outside the Bakery House! You can shoot the cage lock with your Bubble-Net Launcher or pick a tactical spy move.',
+          choices: [
+            {
+              label: 'Fire Bubble-Net Trap at Cage Lock',
+              tag: 'GADGET 1',
+              type: 'smart',
+              detail: 'Pop the lock latch with a pressurized energy bubble.',
+              outcome: 'POP! The bubble shorted the lock circuit and Chef Bramble is free!',
+            },
+            {
+              label: 'Deploy Hologram Croissant Distraction',
+              tag: 'STEALTH',
+              type: 'smart',
+              detail: 'Lure the nearby toaster-drone into the bushes.',
+              outcome: 'Genius! The drone chased the hologram and Chef Bramble escaped safely!',
+            },
+            {
+              label: 'Crack the 3-Word Spy Keypad',
+              tag: 'SPY HACK',
+              type: 'risky',
+              detail: 'Override the bakery security terminal manually.',
+              challengePrompt: 'Enter the 3-step Spy Code to unlock Chef Bramble:',
+              outcome: 'Access granted! Chef Bramble cheered: "Huss Huss Hooray!"',
+            },
+          ],
+        },
+        {
+          id: 'v2',
+          missionNum: 1,
+          villagerName: 'Ranger Willow',
+          locationName: 'Riverside Cottage',
+          shirtColor: 0x10b981,
+          pantsColor: 0x78350f,
+          hatColor: 0x065f46,
+          trapPos: { x: -25, z: 22 },
+          plazaPos: { x: -4.5, z: -4.5 },
+          rescued: false,
+          story:
+            'Outside the Riverside Cottage, Ranger Willow is surrounded by a chilly laser-prism trap!',
+          choices: [
+            {
+              label: 'Blast Lock with Frost-Freeze Ray',
+              tag: 'GADGET 2',
+              type: 'smart',
+              detail: 'Freeze the prism emitter so the laser bars shatter like ice.',
+              outcome: 'CRACKLE! The frozen bars shattered cleanly and Ranger Willow is free!',
+            },
+            {
+              label: 'Use Pine-Tree Cardboard Camouflage',
+              tag: 'STEALTH',
+              type: 'smart',
+              detail: 'Sneak behind the cottage and pull the master plug.',
+              outcome: 'Total stealth! You unplugged the trap without being spotted.',
+            },
+            {
+              label: 'Override Prism Frequency',
+              tag: 'SPY HACK',
+              type: 'risky',
+              detail: 'Input the 3-step Spy Code to shut down the prism.',
+              challengePrompt: 'Enter the 3-step Spy Code to disable the prism:',
+              outcome: 'Prism offline! Ranger Willow salutes Agent Huss!',
+            },
+          ],
+        },
+        {
+          id: 'v3',
+          missionNum: 1,
+          villagerName: 'Clockmaker Toby',
+          locationName: 'Clocktower House',
+          shirtColor: 0x0ea5e9,
+          pantsColor: 0x334155,
+          hatColor: 0xfbbf24,
+          trapPos: { x: 26, z: 16 },
+          plazaPos: { x: 0, z: -5.5 },
+          rescued: false,
+          story:
+            'Clockmaker Toby is trapped beside the Eastern Clocktower House inside an electric gear-cage!',
+          choices: [
+            {
+              label: 'Zap Gear-Cage with Electro-EMP Blaster',
+              tag: 'GADGET 3',
+              type: 'smart',
+              detail: 'Overload the electric lock with an EMP pulse.',
+              outcome: 'BZZZT! The electric bars powered down and Toby stepped right out!',
+            },
+            {
+              label: 'Turbo-Grapple the Roof Release Lever',
+              tag: 'GADGET 4',
+              type: 'smart',
+              detail: 'Pull the mechanical release switch above the clocktower door.',
+              outcome: 'CLANK! The roof lever dropped the cage immediately!',
+            },
+            {
+              label: 'Rewire Clockwork Terminal',
+              tag: 'SPY HACK',
+              type: 'risky',
+              detail: 'Enter the 3-step Spy Code into the clocktower box.',
+              challengePrompt: 'Enter the 3-step Spy Code to unlock Toby:',
+              outcome: 'Right on time! Toby is rescued and heading to Town Plaza!',
+            },
+          ],
+        },
+
+        // --- MISSION 2 TARGETS (Inside Mayor's Mansion on North Hill!) ---
+        {
+          id: 'v4',
+          missionNum: 2,
+          villagerName: 'Inventor Pip',
+          locationName: "Mayor's Mansion — Grand Foyer",
+          shirtColor: 0x3b82f6,
+          pantsColor: 0x1e293b,
+          hatColor: 0xfacc15,
+          trapPos: { x: -5.5, z: -43 },
+          plazaPos: { x: 4.5, z: 4.5 },
+          rescued: false,
+          story:
+            "Inside the Mayor's Mansion Grand Foyer, Inventor Pip is locked in a high-tech Bubble Vault while security bots patrol the marble floor!",
+          choices: [
+            {
+              label: 'EMP-Pulse the Mansion Security Grid',
+              tag: 'GADGET 3',
+              type: 'smart',
+              detail: 'Disable the foyer vault lock with an Electro-EMP burst.',
+              outcome: 'EMP success! Inventor Pip is free and unlocked the inner vault wing!',
+            },
+            {
+              label: 'Freeze-Ray the Vault Hinges',
+              tag: 'GADGET 2',
+              type: 'smart',
+              detail: 'Chill the titanium bolts and pop the door open.',
+              outcome: 'Smooth spy work! Inventor Pip is free inside the Mayor’s House!',
+            },
+            {
+              label: 'Hack Mayor Mansion Foyer Console',
+              tag: 'SPY HACK',
+              type: 'risky',
+              detail: 'Crack the 3-step Spy Code on the mansion wall.',
+              challengePrompt: 'Enter the 3-step Spy Code to open Pip’s vault:',
+              outcome: 'Vault unlocked! Inventor Pip thanks Agent Huss!',
+            },
+          ],
+        },
+        {
+          id: 'v5',
+          missionNum: 2,
+          villagerName: 'Mayor Sunny',
+          locationName: "Mayor's Mansion — Golden Vault Room",
+          shirtColor: 0xa855f7,
+          pantsColor: 0x1e1b4b,
+          hatColor: 0xfbbf24,
+          trapPos: { x: 5.5, z: -46 },
+          plazaPos: { x: 4.5, z: -4.5 },
+          rescued: false,
+          story:
+            "Deep inside the Mayor's Mansion Vault Room, Mayor Sunny is held behind Shadow Baron's triple-shield cage!",
+          choices: [
+            {
+              label: 'Use Mayor Master Key & Smoke-Screen',
+              tag: 'MASTER SPY',
+              type: 'smart',
+              detail: 'Deploy confetti smoke and unlock the Mayor’s personal safe.',
+              outcome: 'Mayor Sunny is rescued! "Now stop the Baron’s Mega-Bot in the Courtyard!"',
+            },
+            {
+              label: 'Grapple-Pull the Ceiling Chandelier Switch',
+              tag: 'GADGET 4',
+              type: 'smart',
+              detail: 'Trigger the secret emergency release in the Mayor’s office.',
+              outcome: 'Secret switch activated! Mayor Sunny is free!',
+            },
+            {
+              label: 'Override Mayor Vault Firewall',
+              tag: 'SPY HACK',
+              type: 'risky',
+              detail: 'Crack the 3-step Spy Code on the Golden Vault.',
+              challengePrompt: 'Enter the 3-step Spy Code to rescue Mayor Sunny:',
+              outcome: 'FIREWALL CLEARED! Mayor Sunny is safe!',
+            },
+          ],
+        },
+      ];
+
+      // ==========================================
+      // 4. GAME STATE & THREE.JS SCENE SETUP
+      // ==========================================
+      let gameStarted = false;
+      let modalOpen = false;
+      let victoryShown = false;
+      let currentMissionNum = 1;
+      let currentWeaponIdx = 0;
+      let fireCooldownTimer = 0;
+      let weaponRecoil = 0;
+      let shieldScore = 100;
+      let activeMissionTarget = null;
+      let nearbyInteractable = null; // { type: 'rescue'|'door', data, label }
+
+      // Mini-challenge state
+      let targetSequence = [];
+      let enteredSequence = [];
+      let pendingRiskyChoice = null;
+
+      // Movement & Physics state
+      const keys = { w: false, a: false, s: false, d: false, shift: false };
+      const playerState = {
+        pos: new THREE.Vector3(0, 0, 10),
+        velY: 0,
+        rotY: Math.PI,
+        onGround: true,
+        walkCycle: 0,
+        stepTimer: 0,
+        targetWalkPoint: null,
+      };
+
+      // Camera & Pointer Lock state
+      const cameraState = {
+        yaw: 0,
+        pitch: 0.36,
+        distance: 13.5,
+        isPointerLocked: false,
+        isDragging: false,
+        dragMoved: false,
+        lastX: 0,
+        lastY: 0,
+      };
+
+      const canvas = document.getElementById('gameCanvas');
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x7dd3fc);
+      scene.fog = new THREE.FogExp2(0xbae6fd, 0.0072);
+
+      const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 280);
+
+      // Lighting
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x4ade80, 0.8);
+      hemiLight.position.set(0, 60, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+      dirLight.position.set(36, 58, 32);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 5;
+      dirLight.shadow.camera.far = 160;
+      const d = 62;
+      dirLight.shadow.camera.left = -d;
+      dirLight.shadow.camera.right = d;
+      dirLight.shadow.camera.top = d;
+      dirLight.shadow.camera.bottom = -d;
+      scene.add(dirLight);
+
+      function makeBox(w, h, d, color, x = 0, y = 0, z = 0, castShadow = true, receiveShadow = true) {
+        const geo = new THREE.BoxGeometry(w, h, d);
+        const mat = new THREE.MeshLambertMaterial({ color });
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(x, y, z);
+        mesh.castShadow = castShadow;
+        mesh.receiveShadow = receiveShadow;
+        return mesh;
+      }
+
+      // ==========================================
+      // 5. BUILD EXPANDED VALLEY, 8+ HOUSES & MAYOR'S MANSION
+      // ==========================================
+      const colliders = [];
+      const animatedProps = [];
+      const projectiles = [];
+      const burstParticles = [];
+      const confettiParticles = [];
+
+      // Mansion Doors state (can be opened with E or shot with weapons!)
+      const mansionDoors = {
+        isOpen: false,
+        openProgress: 0,
+        leftDoor: null,
+        rightDoor: null,
+        colliderIndex: -1,
+      };
+
+      // Shadow Baron's Mega-Bot (Mission 3 Boss in Mayor's Courtyard)
+      const megaBot = {
+        active: false,
+        defeated: false,
+        hp: 100,
+        maxHp: 100,
+        stunTimer: 0,
+        group: null,
+        hpBarMesh: null,
+        pos: new THREE.Vector3(0, 0, -26),
+      };
+
+      function addCollider(x, z, halfW, halfD) {
+        colliders.push({
+          minX: x - halfW,
+          maxX: x + halfW,
+          minZ: z - halfD,
+          maxZ: z + halfD,
+          active: true,
+        });
+        return colliders.length - 1;
+      }
+
+      function createHouse(x, z, w, h, d, wallColor, roofColor, rotY = 0, labelColor = 0xfef08a) {
+        const g = new THREE.Group();
+        g.position.set(x, 0, z);
+        g.rotation.y = rotY;
+        g.add(makeBox(w, h, d, wallColor, 0, h / 2, 0));
+        // Stepped Roblox blocky roof
+        g.add(makeBox(w + 0.8, 0.85, d + 0.8, roofColor, 0, h + 0.4, 0));
+        g.add(makeBox(w * 0.72, 0.85, d * 0.72, roofColor, 0, h + 1.2, 0));
+        g.add(makeBox(w * 0.4, 0.75, d * 0.4, roofColor, 0, h + 1.9, 0));
+        // Chimney
+        g.add(makeBox(0.9, 1.8, 0.9, 0x64748b, w * 0.28, h + 1.5, -d * 0.22));
+        // Front Door & Glowing Windows
+        g.add(makeBox(1.3, 2.3, 0.22, 0x78350f, 0, 1.15, d / 2 + 0.05));
+        g.add(makeBox(1.0, 1.0, 0.22, labelColor, -w * 0.28, h * 0.58, d / 2 + 0.05));
+        g.add(makeBox(1.0, 1.0, 0.22, labelColor, w * 0.28, h * 0.58, d / 2 + 0.05));
+        scene.add(g);
+
+        // Axis-aligned collider approximation
+        const cos = Math.abs(Math.cos(rotY));
+        const sin = Math.abs(Math.sin(rotY));
+        const effW = (w * cos + d * sin) * 0.52;
+        const effD = (w * sin + d * cos) * 0.52;
+        addCollider(x, z, effW, effD);
+      }
+
+      function buildWorld() {
+        // Large Valley Ground (160 x 160)
+        scene.add(makeBox(160, 2, 160, 0x4ade80, 0, -1, 0, false, true));
+
+        // Grass neighborhood lawns
+        [
+          [-26, -18, 28, 24],
+          [-26, 22, 28, 24],
+          [26, 18, 28, 24],
+          [26, -16, 26, 22],
+          [0, -40, 34, 30],
+        ].forEach(([px, pz, pw, pd]) => {
+          scene.add(makeBox(pw, 0.08, pd, 0x22c55e, px, 0.02, pz, false, true));
+        });
+
+        // Sparkling River at X = -12 with 2 Wooden Bridges (Z = 0 and Z = 22)
+        scene.add(makeBox(6.8, 0.14, 160, 0x38bdf8, -12, 0.04, 0, false, true));
+        [0, 22].forEach((bz) => {
+          const bridge = new THREE.Group();
+          bridge.add(makeBox(9.2, 0.35, 5.4, 0xb45309, -12, 0.25, bz));
+          for (let bx = -16; bx <= -8; bx += 1.1) {
+            bridge.add(makeBox(0.85, 0.12, 5.6, 0xd97706, bx, 0.45, bz));
+          }
+          [-2.4, 2.4].forEach((rz) => {
+            bridge.add(makeBox(9.2, 0.25, 0.25, 0x92400e, -12, 1.35, bz + rz));
+          });
+          scene.add(bridge);
+        });
+
+        // Cobblestone Paths connecting Town Plaza to Houses & Mayor's Mansion
+        scene.add(makeBox(4.5, 0.1, 46, 0xcbd5e1, 0, 0.04, -18, false, true));
+        scene.add(makeBox(52, 0.1, 4.2, 0xcbd5e1, 0, 0.04, 0, false, true));
+
+        // Central Town Plaza & Golden Spy Fountain
+        scene.add(makeBox(18, 0.16, 18, 0xe2e8f0, 0, 0.06, 0, false, true));
+        scene.add(makeBox(14, 0.2, 14, 0xf8fafc, 0, 0.08, 0, false, true));
+        scene.add(makeBox(4.0, 0.7, 4.0, 0x94a3b8, 0, 0.4, 0));
+        scene.add(makeBox(3.2, 0.75, 3.2, 0x38bdf8, 0, 0.44, 0));
+        scene.add(makeBox(1.1, 2.2, 1.1, 0xcbd5e1, 0, 1.2, 0));
+        const emblem = makeBox(1.1, 1.1, 1.1, 0xfacc15, 0, 2.9, 0);
+        scene.add(emblem);
+        animatedProps.push({ mesh: emblem, type: 'spin', speed: 1.5 });
+        addCollider(0, 0, 2.0, 2.0);
+
+        // ==========================================
+        // 8+ DISTINCT VILLAGE HOUSES & LANDMARKS
+        // ==========================================
+        // 1. Bakery House (West-North)
+        createHouse(-31, -14, 6.2, 4.4, 6.0, 0xfef3c7, 0xf97316, Math.PI / 2);
+        // 2. Cozy Red Cottage (West-Far-North)
+        createHouse(-30, -28, 5.4, 4.0, 5.4, 0xffe4e6, 0xef4444, 0.4);
+        // 3. Riverside Cottage (West-South)
+        createHouse(-31, 22, 6.0, 4.2, 5.8, 0xd1fae5, 0x059669, Math.PI / 2);
+        // 4. Blue Fisherman's Cabin (West-Far-South)
+        createHouse(-28, 36, 5.2, 3.8, 5.2, 0xe0f2fe, 0x2563eb, -0.3);
+        // 5. Clocktower House (East-South)
+        createHouse(32, 16, 6.2, 6.8, 6.2, 0xf1f5f9, 0x0284c7, -Math.PI / 2);
+        // Clock face on Clocktower House
+        scene.add(makeBox(0.3, 1.8, 1.8, 0xfacc15, 28.8, 5.2, 16));
+        // 6. Lavender Villa (East-Far-South)
+        createHouse(28, 32, 5.8, 4.2, 5.6, 0xf3e8ff, 0x9333ea, 0.25);
+        // 7. Sunbeam Cottage (East-Mid)
+        createHouse(28, -4, 5.6, 4.0, 5.6, 0xfef9c3, 0xeab308, -Math.PI / 2);
+        // 8. Pine Lodge (East-North)
+        createHouse(30, -20, 6.0, 4.4, 5.8, 0xffedd5, 0xb45309, -0.45);
+
+        // ==========================================
+        // ENTERABLE GRAND MAYOR'S MANSION (North Hill: Z = -34 to -52)
+        // ==========================================
+        const mansionGroup = new THREE.Group();
+        // Marble Mansion Floor & Courtyard Carpet
+        mansionGroup.add(makeBox(24, 0.25, 18, 0xf8fafc, 0, 0.12, -43, false, true));
+        mansionGroup.add(makeBox(4.2, 0.28, 18, 0xef4444, 0, 0.14, -41, false, true)); // Red VIP Carpet
+
+        // Exterior Walls (Leave a 5.2-unit wide front doorway at Z = -34!)
+        // Front Left Wall & Front Right Wall
+        mansionGroup.add(makeBox(9.4, 7.5, 1.2, 0xfef3c7, -7.3, 3.75, -34));
+        mansionGroup.add(makeBox(9.4, 7.5, 1.2, 0xfef3c7, 7.3, 3.75, -34));
+        // Header beam above front entrance
+        mansionGroup.add(makeBox(5.6, 2.3, 1.4, 0xf59e0b, 0, 6.35, -34));
+        // Golden "MAYOR" Crown Crest above doorway
+        mansionGroup.add(makeBox(2.4, 1.1, 0.5, 0xfacc15, 0, 6.4, -33.2));
+
+        // Left, Right, and Back Walls of Mayor's House
+        mansionGroup.add(makeBox(1.2, 7.5, 18, 0xfef3c7, -11.4, 3.75, -43));
+        mansionGroup.add(makeBox(1.2, 7.5, 18, 0xfef3c7, 11.4, 3.75, -43));
+        mansionGroup.add(makeBox(24, 7.5, 1.2, 0xfef3c7, 0, 3.75, -51.4));
+
+        // Decorative Interior Pillars & Vault Divider
+        mansionGroup.add(makeBox(1.1, 7.2, 1.1, 0xfacc15, -4.5, 3.6, -39));
+        mansionGroup.add(makeBox(1.1, 7.2, 1.1, 0xfacc15, 4.5, 3.6, -39));
+        mansionGroup.add(makeBox(7.0, 5.5, 0.9, 0xe2e8f0, -6.5, 2.75, -44.5));
+        mansionGroup.add(makeBox(7.0, 5.5, 0.9, 0xe2e8f0, 6.5, 2.75, -44.5));
+
+        // Mansion Grand Roof (High enough so camera stays clear inside)
+        mansionGroup.add(makeBox(25.6, 1.1, 19.6, 0x1e3a8a, 0, 8.0, -43));
+        mansionGroup.add(makeBox(18.0, 1.2, 13.0, 0x1d4ed8, 0, 9.1, -43));
+        mansionGroup.add(makeBox(8.0, 1.4, 6.5, 0xfacc15, 0, 10.3, -43));
+
+        // Interactive Double Front Doors of Mayor's House
+        const leftDoorPivot = new THREE.Group();
+        leftDoorPivot.position.set(-2.5, 0, -34);
+        leftDoorPivot.add(makeBox(2.45, 5.1, 0.45, 0x92400e, 1.22, 2.55, 0));
+        leftDoorPivot.add(makeBox(0.35, 0.35, 0.65, 0xfacc15, 2.1, 2.5, 0));
+        mansionGroup.add(leftDoorPivot);
+
+        const rightDoorPivot = new THREE.Group();
+        rightDoorPivot.position.set(2.5, 0, -34);
+        rightDoorPivot.add(makeBox(2.45, 5.1, 0.45, 0x92400e, -1.22, 2.55, 0));
+        rightDoorPivot.add(makeBox(0.35, 0.35, 0.65, 0xfacc15, -2.1, 2.5, 0));
+        mansionGroup.add(rightDoorPivot);
+
+        scene.add(mansionGroup);
+
+        mansionDoors.leftDoor = leftDoorPivot;
+        mansionDoors.rightDoor = rightDoorPivot;
+
+        // Mansion Colliders (Walls + Doorway barrier until opened)
+        addCollider(-7.3, -34, 4.7, 0.8);
+        addCollider(7.3, -34, 4.7, 0.8);
+        addCollider(-11.4, -43, 0.8, 9.0);
+        addCollider(11.4, -43, 0.8, 9.0);
+        addCollider(0, -51.4, 12.0, 0.8);
+        mansionDoors.colliderIndex = addCollider(0, -34, 2.6, 0.8);
+
+        // Perimeter Hills & Pine Trees
+        [
+          [-64, -56, 30, 14, 28, 0x22c55e],
+          [64, -56, 30, 15, 28, 0x16a34a],
+          [-64, 56, 28, 12, 28, 0x16a34a],
+          [64, 56, 32, 14, 28, 0x22c55e],
+          [0, -68, 48, 12, 16, 0x4ade80],
+          [0, 68, 48, 12, 16, 0x4ade80],
+        ].forEach(([hx, hz, hw, hh, hd, col]) => {
+          scene.add(makeBox(hw, hh, hd, col, hx, hh / 2 - 0.2, hz));
+        });
+
+        [
+          [-20, -38, 1.1],
+          [-42, -6, 1.2],
+          [-40, 34, 1.0],
+          [18, -36, 1.15],
+          [42, -10, 1.05],
+          [40, 26, 1.2],
+          [14, 14, 0.95],
+          [-19, 10, 0.95],
+        ].forEach(([tx, tz, sc]) => {
+          const t = new THREE.Group();
+          t.position.set(tx, 0, tz);
+          t.scale.setScalar(sc);
+          t.add(makeBox(1.1, 2.6, 1.1, 0x78350f, 0, 1.3, 0));
+          t.add(makeBox(4.2, 2.0, 4.2, 0x15803d, 0, 3.2, 0));
+          t.add(makeBox(3.1, 1.8, 3.1, 0x16a34a, 0, 4.9, 0));
+          t.add(makeBox(1.9, 1.6, 1.9, 0x22c55e, 0, 6.4, 0));
+          scene.add(t);
+          addCollider(tx, tz, 0.9 * sc, 0.9 * sc);
+        });
+      }
+
+      // ==========================================
+      // 6. BUILD ROBLOX CHARACTERS, HELD WEAPON & PATROL BOTS
+      // ==========================================
+      function createRobloxCharacter({
+        headColor = 0xfde047,
+        torsoColor = 0x1e293b,
+        armColor = 0x1e293b,
+        legColor = 0x0f172a,
+        isSpy = false,
+        hatColor = null,
+      }) {
+        const root = new THREE.Group();
+
+        const leftLegPivot = new THREE.Group();
+        leftLegPivot.position.set(-0.42, 1.5, 0);
+        leftLegPivot.add(makeBox(0.72, 1.5, 0.75, legColor, 0, -0.75, 0));
+        root.add(leftLegPivot);
+
+        const rightLegPivot = new THREE.Group();
+        rightLegPivot.position.set(0.42, 1.5, 0);
+        rightLegPivot.add(makeBox(0.72, 1.5, 0.75, legColor, 0, -0.75, 0));
+        root.add(rightLegPivot);
+
+        const torsoGroup = new THREE.Group();
+        torsoGroup.position.set(0, 2.3, 0);
+        torsoGroup.add(makeBox(1.6, 1.6, 0.85, torsoColor, 0, 0, 0));
+
+        if (isSpy) {
+          torsoGroup.add(makeBox(0.45, 1.3, 0.08, 0xffffff, 0, 0.1, 0.44));
+          torsoGroup.add(makeBox(0.18, 1.0, 0.1, 0xef4444, 0, 0.05, 0.47));
+          torsoGroup.add(makeBox(1.1, 1.2, 0.45, 0x334155, 0, 0.05, -0.62));
+          torsoGroup.add(makeBox(0.32, 0.9, 0.32, 0x38bdf8, -0.3, -0.05, -0.75));
+          torsoGroup.add(makeBox(0.32, 0.9, 0.32, 0x38bdf8, 0.3, -0.05, -0.75));
+        }
+        root.add(torsoGroup);
+
+        const leftArmPivot = new THREE.Group();
+        leftArmPivot.position.set(-1.18, 3.0, 0);
+        leftArmPivot.add(makeBox(0.68, 1.5, 0.72, armColor, 0, -0.68, 0));
+        leftArmPivot.add(makeBox(0.66, 0.32, 0.7, headColor, 0, -1.48, 0));
+        root.add(leftArmPivot);
+
+        const rightArmPivot = new THREE.Group();
+        rightArmPivot.position.set(1.18, 3.0, 0);
+        rightArmPivot.add(makeBox(0.68, 1.5, 0.72, armColor, 0, -0.68, 0));
+        rightArmPivot.add(makeBox(0.66, 0.32, 0.7, headColor, 0, -1.48, 0));
+        root.add(rightArmPivot);
+
+        // 3D Spy Gadget / Weapon Model attached to Agent Huss's Right Hand
+        let weaponMeshGroup = null;
+        let weaponBarrelMat = null;
+        if (isSpy) {
+          weaponMeshGroup = new THREE.Group();
+          weaponMeshGroup.position.set(0, -1.35, 0.45);
+          weaponMeshGroup.add(makeBox(0.28, 0.42, 0.32, 0x1e293b, 0, -0.1, -0.1));
+          weaponBarrelMat = new THREE.MeshLambertMaterial({ color: WEAPONS[0].color });
+          const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.34, 1.15), weaponBarrelMat);
+          barrel.position.set(0, 0.08, 0.35);
+          barrel.castShadow = true;
+          weaponMeshGroup.add(barrel);
+          // Glowing Muzzle Tip
+          weaponMeshGroup.add(makeBox(0.38, 0.38, 0.16, 0xffffff, 0, 0.08, 0.95));
+          rightArmPivot.add(weaponMeshGroup);
+        }
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 3.65, 0);
+        headGroup.add(makeBox(1.15, 1.1, 1.15, headColor, 0, 0, 0));
+        headGroup.add(makeBox(0.55, 0.18, 0.55, headColor, 0, 0.62, 0));
+
+        if (isSpy) {
+          headGroup.add(makeBox(0.98, 0.28, 0.12, 0x090d16, 0, 0.12, 0.58));
+          headGroup.add(makeBox(0.38, 0.18, 0.14, 0x38bdf8, -0.24, 0.12, 0.6));
+          headGroup.add(makeBox(0.38, 0.18, 0.14, 0x38bdf8, 0.24, 0.12, 0.6));
+          headGroup.add(makeBox(0.36, 0.08, 0.08, 0x1e293b, 0, -0.25, 0.58));
+          headGroup.add(makeBox(0.16, 0.36, 0.36, 0xfacc15, 0.62, 0.05, 0));
+          headGroup.add(makeBox(0.08, 0.55, 0.08, 0xfacc15, 0.64, 0.42, -0.05));
+        } else {
+          headGroup.add(makeBox(0.14, 0.18, 0.08, 0x0f172a, -0.24, 0.12, 0.58));
+          headGroup.add(makeBox(0.14, 0.18, 0.08, 0x0f172a, 0.24, 0.12, 0.58));
+          headGroup.add(makeBox(0.4, 0.09, 0.08, 0x0f172a, 0, -0.22, 0.58));
+          if (hatColor !== null) {
+            headGroup.add(makeBox(1.3, 0.22, 1.3, hatColor, 0, 0.58, 0));
+            headGroup.add(makeBox(0.95, 0.45, 0.95, hatColor, 0, 0.85, 0));
+          }
+        }
+        root.add(headGroup);
+
+        return {
+          root,
+          leftLegPivot,
+          rightLegPivot,
+          leftArmPivot,
+          rightArmPivot,
+          torsoGroup,
+          headGroup,
+          weaponMeshGroup,
+          weaponBarrelMat,
+        };
+      }
+
+      const agentHuss = createRobloxCharacter({
+        headColor: 0xfde047,
+        torsoColor: 0x1e293b,
+        armColor: 0x1e293b,
+        legColor: 0x0f172a,
+        isSpy: true,
+      });
+      agentHuss.root.position.copy(playerState.pos);
+      scene.add(agentHuss.root);
+
+      // Build Trapped Villagers (Mission 1 & Mission 2)
+      const villagerEntities = RESCUE_TARGETS.map((target) => {
+        const group = new THREE.Group();
+        group.position.set(target.trapPos.x, 0, target.trapPos.z);
+
+        const char = createRobloxCharacter({
+          headColor: 0xfde047,
+          torsoColor: target.shirtColor,
+          armColor: target.shirtColor,
+          legColor: target.pantsColor,
+          isSpy: false,
+          hatColor: target.hatColor,
+        });
+        group.add(char.root);
+
+        const cageMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(3.1, 4.5, 3.1),
+          new THREE.MeshBasicMaterial({ color: 0xf43f5e, transparent: true, opacity: 0.28 })
+        );
+        cageMesh.position.set(0, 2.25, 0);
+        group.add(cageMesh);
+
+        const cageWire = new THREE.Mesh(
+          new THREE.BoxGeometry(3.15, 4.55, 3.15),
+          new THREE.MeshBasicMaterial({ color: 0xfda4af, wireframe: true })
+        );
+        cageWire.position.set(0, 2.25, 0);
+        group.add(cageWire);
+
+        const beaconMesh = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.42, 1.3, 24, 12, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+        );
+        beaconMesh.position.set(0, 12, 0);
+        group.add(beaconMesh);
+
+        const markerGroup = new THREE.Group();
+        markerGroup.position.set(0, 6.0, 0);
+        markerGroup.add(makeBox(0.55, 1.4, 0.55, 0xfacc15, 0, 0.4, 0));
+        markerGroup.add(makeBox(0.55, 0.45, 0.55, 0xfacc15, 0, -0.7, 0));
+        group.add(markerGroup);
+
+        scene.add(group);
+        return { target, group, char, cageMesh, cageWire, beaconMesh, markerGroup };
+      });
+
+      // Patrolling Clockwork Security Bots (Gadget-trappable!)
+      const patrolBots = [
+        { x: -18, z: -8, axis: 'x', range: 7, speed: 3.2, phase: 0 },
+        { x: 18, z: 10, axis: 'z', range: 8, speed: 3.0, phase: 1.5 },
+        { x: 0, z: -26, axis: 'x', range: 9, speed: 3.6, phase: 0.7 },
+        { x: 0, z: -40, axis: 'x', range: 7, speed: 3.4, phase: 2.1 },
+      ].map((cfg) => {
+        const g = new THREE.Group();
+        g.position.set(cfg.x, 0, cfg.z);
+        g.add(makeBox(1.5, 1.8, 1.5, 0x475569, 0, 1.1, 0));
+        g.add(makeBox(1.1, 0.9, 1.1, 0x1e293b, 0, 2.45, 0));
+        g.add(makeBox(0.85, 0.25, 0.15, 0xef4444, 0, 2.5, 0.56));
+        // Translucent Bubble/Ice Trap Sphere when hit by player gadget!
+        const trapSphere = new THREE.Mesh(
+          new THREE.SphereGeometry(1.9, 14, 14),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.38, wireframe: true })
+        );
+        trapSphere.position.set(0, 1.6, 0);
+        trapSphere.visible = false;
+        g.add(trapSphere);
+
+        scene.add(g);
+        return {
+          ...cfg,
+          group: g,
+          trapSphere,
+          stunTimer: 0,
+        };
+      });
+
+      // Build Shadow Baron's Mega-Bot for Mission 3 Showdown
+      function buildMegaBot() {
+        const g = new THREE.Group();
+        g.position.copy(megaBot.pos);
+        g.visible = false;
+
+        g.add(makeBox(3.6, 4.2, 3.2, 0x1e293b, 0, 2.5, 0));
+        g.add(makeBox(2.4, 1.8, 2.2, 0x0f172a, 0, 5.5, 0));
+        g.add(makeBox(1.8, 0.45, 0.2, 0xf43f5e, 0, 5.6, 1.12));
+        // Shoulder Bubble-Generators
+        g.add(makeBox(1.2, 1.6, 1.4, 0xa855f7, -2.4, 3.8, 0));
+        g.add(makeBox(1.2, 1.6, 1.4, 0xa855f7, 2.4, 3.8, 0));
+
+        // Floating Health Bar above Mega-Bot
+        const hpBg = makeBox(4.2, 0.45, 0.2, 0x0f172a, 0, 7.3, 0);
+        g.add(hpBg);
+        const hpFill = makeBox(4.0, 0.35, 0.25, 0xef4444, 0, 7.3, 0);
+        g.add(hpFill);
+
+        scene.add(g);
+        megaBot.group = g;
+        megaBot.hpBarMesh = hpFill;
+      }
+
+      // ==========================================
+      // 7. WEAPON FIRING, PROJECTILES & GADGET INTERACTIONS
+      // ==========================================
+      function selectWeapon(idx) {
+        currentWeaponIdx = ((idx % WEAPONS.length) + WEAPONS.length) % WEAPONS.length;
+        const w = WEAPONS[currentWeaponIdx];
+        if (agentHuss.weaponBarrelMat) {
+          agentHuss.weaponBarrelMat.color.setHex(w.color);
+        }
+        document.querySelectorAll('.weapon-slot').forEach((el, i) => {
+          el.classList.toggle('weapon-slot-active', i === currentWeaponIdx);
+        });
+        SoundFX.commsBeep();
+        showToast(`Equipped: ${w.name}`);
+      }
+
+      function spawnBurst(pos, colorHex, count = 10) {
+        for (let i = 0; i < count; i++) {
+          const m = makeBox(0.26, 0.26, 0.26, colorHex, pos.x, pos.y, pos.z, false, false);
+          scene.add(m);
+          burstParticles.push({
+            mesh: m,
+            vel: new THREE.Vector3(
+              (Math.random() - 0.5) * 11,
+              3 + Math.random() * 7,
+              (Math.random() - 0.5) * 11
+            ),
+            life: 0.55,
+          });
+        }
+      }
+
+      function fireActiveGadget() {
+        if (!gameStarted || modalOpen || fireCooldownTimer > 0) return;
+        const w = WEAPONS[currentWeaponIdx];
+        fireCooldownTimer = w.cooldown;
+        weaponRecoil = 1.0;
+        w.sound();
+
+        // Aim direction based on camera yaw & pitch
+        const aimDir = new THREE.Vector3(
+          -Math.sin(cameraState.yaw) * Math.cos(cameraState.pitch * 0.45),
+          -Math.sin(cameraState.pitch * 0.35) + 0.04,
+          -Math.cos(cameraState.yaw) * Math.cos(cameraState.pitch * 0.45)
+        ).normalize();
+
+        // Turn Agent Huss to face firing direction
+        playerState.rotY = Math.atan2(aimDir.x, aimDir.z);
+
+        // Weapon 4 (Turbo-Grapple & Dash): launches hook projectile AND boosts Agent Huss forward!
+        if (w.id === 'grapple') {
+          const dashStepX = aimDir.x * 4.5;
+          const dashStepZ = aimDir.z * 4.5;
+          if (!checkCollision(playerState.pos.x + dashStepX, playerState.pos.z + dashStepZ)) {
+            playerState.pos.x += dashStepX;
+            playerState.pos.z += dashStepZ;
+          }
+          spawnBurst(
+            new THREE.Vector3(playerState.pos.x, playerState.pos.y + 2, playerState.pos.z),
+            w.color,
+            8
+          );
+        }
+
+        const startPos = new THREE.Vector3(
+          playerState.pos.x + aimDir.x * 1.4,
+          playerState.pos.y + 2.5,
+          playerState.pos.z + aimDir.z * 1.4
+        );
+
+        const projMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(w.size, 10, 10),
+          new THREE.MeshBasicMaterial({ color: w.projectileColor })
+        );
+        projMesh.position.copy(startPos);
+        scene.add(projMesh);
+
+        projectiles.push({
+          mesh: projMesh,
+          vel: aimDir.multiplyScalar(w.speed),
+          weapon: w,
+          life: 1.4,
+        });
+      }
+
+      function openMayorMansionDoors() {
+        if (mansionDoors.isOpen) return;
+        mansionDoors.isOpen = true;
+        if (mansionDoors.colliderIndex >= 0) {
+          colliders[mansionDoors.colliderIndex].active = false;
+        }
+        SoundFX.rescueFanfare();
+        showToast("Mayor's Mansion Doors Unlocked! Step inside!");
+      }
+
+      // ==========================================
+      // 8. COLLISION, MISSION PROGRESSION & HUD
+      // ==========================================
+      function checkCollision(nx, nz) {
+        if (nx < -74 || nx > 74 || nz < -62 || nz > 74) return true;
+        // River check (Safe to cross on bridge Z=-2.6..2.6 OR Z=19.4..24.6)
+        if (nx > -15.0 && nx < -9.0) {
+          const onBridge1 = nz >= -2.6 && nz <= 2.6;
+          const onBridge2 = nz >= 19.4 && nz <= 24.6;
+          if (!onBridge1 && !onBridge2) return true;
+        }
+        const pad = 0.85;
+        for (let i = 0; i < colliders.length; i++) {
+          const c = colliders[i];
+          if (!c.active) continue;
+          if (nx + pad > c.minX && nx - pad < c.maxX && nz + pad > c.minZ && nz - pad < c.maxZ) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function triggerJump() {
+        if (!gameStarted || modalOpen) return;
+        if (playerState.onGround) {
+          playerState.velY = 12.8;
+          playerState.onGround = false;
+          SoundFX.jump();
+        }
+      }
+
+      function showToast(msg) {
+        const banner = document.getElementById('toastBanner');
+        banner.textContent = msg;
+        banner.classList.remove('hidden');
+        clearTimeout(banner._timer);
+        banner._timer = setTimeout(() => banner.classList.add('hidden'), 2600);
+      }
+
+      function evaluateMissionProgression() {
+        const m1Done = RESCUE_TARGETS.filter((t) => t.missionNum === 1).every((t) => t.rescued);
+        const m2Done = RESCUE_TARGETS.filter((t) => t.missionNum === 2).every((t) => t.rescued);
+
+        if (m1Done && !CAMPAIGN_MISSIONS[0].completed) {
+          CAMPAIGN_MISSIONS[0].completed = true;
+          currentMissionNum = 2;
+          openMayorMansionDoors();
+          showToast("MISSION 1 COMPLETE! Head North to Mayor's Mansion!");
+        }
+
+        if (m2Done && !CAMPAIGN_MISSIONS[1].completed) {
+          CAMPAIGN_MISSIONS[1].completed = true;
+          currentMissionNum = 3;
+          megaBot.active = true;
+          megaBot.group.visible = true;
+          showToast("MISSION 2 COMPLETE! Blast Baron's Mega-Bot in the Courtyard!");
+        }
+
+        if (megaBot.defeated && !CAMPAIGN_MISSIONS[2].completed) {
+          CAMPAIGN_MISSIONS[2].completed = true;
+          if (!victoryShown) {
+            triggerVictoryCelebration();
+          }
+        }
+        updateHud();
+      }
+
+      function updateHud() {
+        const savedCount = RESCUE_TARGETS.filter((t) => t.rescued).length;
+        const ranks = ['Rookie Spy', 'Field Agent', 'Gadget Ace', 'Mansion Infiltrator', 'Shadow Master', 'Grand Valley Hero'];
+        document.getElementById('hudRankText').textContent = ranks[savedCount] || 'Grand Valley Hero';
+
+        const activeCamp = CAMPAIGN_MISSIONS[currentMissionNum - 1] || CAMPAIGN_MISSIONS[2];
+        document.getElementById('hudMissionNum').textContent = activeCamp.num;
+        document.getElementById('hudMissionTitle').textContent = activeCamp.title;
+
+        if (currentMissionNum === 1) {
+          const m1Saved = RESCUE_TARGETS.filter((t) => t.missionNum === 1 && t.rescued).length;
+          document.getElementById('hudObjectiveText').textContent = `Village Houses Rescued: ${m1Saved} / 3`;
+        } else if (currentMissionNum === 2) {
+          const m2Saved = RESCUE_TARGETS.filter((t) => t.missionNum === 2 && t.rescued).length;
+          document.getElementById('hudObjectiveText').textContent = `Mayor's House VIPs: ${m2Saved} / 2`;
+        } else {
+          document.getElementById('hudObjectiveText').textContent = megaBot.defeated
+            ? 'All 3 Missions Complete!'
+            : `Mega-Bot Shield: ${Math.max(0, megaBot.hp)}%`;
+        }
+
+        document.getElementById('hudStealthPct').textContent = `${shieldScore}%`;
+        document.getElementById('hudStealthBar').style.width = `${shieldScore}%`;
+      }
+
+      function updateRadarAndProximity() {
+        let targetWorldPos = null;
+        let targetLabel = 'All Clear!';
+
+        if (currentMissionNum === 3 && megaBot.active && !megaBot.defeated) {
+          targetWorldPos = megaBot.pos;
+          targetLabel = `Mega-Bot (${Math.round(megaBot.pos.distanceTo(playerState.pos))}m)`;
+        } else {
+          // Prioritize current mission's untrapped villagers
+          let candidates = villagerEntities.filter((v) => !v.target.rescued && v.target.missionNum === currentMissionNum);
+          if (candidates.length === 0) {
+            candidates = villagerEntities.filter((v) => !v.target.rescued);
+          }
+          if (candidates.length > 0) {
+            let closest = candidates[0];
+            let bestDist = Infinity;
+            candidates.forEach((c) => {
+              const dist = c.group.position.distanceTo(playerState.pos);
+              if (dist < bestDist) {
+                bestDist = dist;
+                closest = c;
+              }
+            });
+            targetWorldPos = closest.group.position;
+            targetLabel = `${closest.target.villagerName} (${Math.round(bestDist)}m)`;
+          }
+        }
+
+        document.getElementById('hudNearestTarget').textContent = targetLabel;
+        if (targetWorldPos) {
+          const dx = targetWorldPos.x - playerState.pos.x;
+          const dz = targetWorldPos.z - playerState.pos.z;
+          const worldAngle = Math.atan2(dx, dz);
+          const relAngle = worldAngle - cameraState.yaw + Math.PI;
+          document.getElementById('compassNeedle').style.transform = `rotate(${-relAngle}rad)`;
+        }
+
+        // Check Proximity to Mayor's Mansion Doors or Trapped Villagers
+        nearbyInteractable = null;
+        const distToMansionDoor = Math.hypot(playerState.pos.x - 0, playerState.pos.z - -32.2);
+        if (!mansionDoors.isOpen && distToMansionDoor < 4.5 && gameStarted && !modalOpen) {
+          nearbyInteractable = {
+            type: 'door',
+            label: "Unlock Mayor's Mansion Doors",
+          };
+        } else {
+          for (const v of villagerEntities) {
+            if (v.target.rescued) continue;
+            const dist = v.group.position.distanceTo(playerState.pos);
+            if (dist < 5.2 && gameStarted && !modalOpen) {
+              nearbyInteractable = {
+                type: 'rescue',
+                data: v.target,
+                label: `Rescue ${v.target.villagerName}`,
+              };
+              break;
+            }
+          }
+        }
+
+        const banner = document.getElementById('proximityBanner');
+        if (nearbyInteractable) {
+          document.getElementById('proximityBannerText').textContent = nearbyInteractable.label;
+          banner.classList.remove('hidden');
+        } else {
+          banner.classList.add('hidden');
+        }
+      }
+
+      // ==========================================
+      // 9. POINTER LOCK & DECISION MODALS
+      // ==========================================
+      function exitPointerLockIfActive() {
+        if (document.pointerLockElement === canvas && document.exitPointerLock) {
+          document.exitPointerLock();
+        }
+      }
+
+      function updatePointerLockUI() {
+        const locked = document.pointerLockElement === canvas;
+        cameraState.isPointerLocked = locked;
+        const dot = document.getElementById('mouseLockDot');
+        const text = document.getElementById('mouseLockText');
+        if (locked) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+          text.textContent = 'Mouse Locked (Move Mouse to Look • Left-Click Fire • ESC Unlock)';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          text.textContent = 'Click Screen to Lock Mouse (or Drag to Look)';
+        }
+      }
+
+      function openDecisionModal(target) {
+        if (!target || target.rescued || modalOpen) return;
+        exitPointerLockIfActive();
+        activeMissionTarget = target;
+        modalOpen = true;
+        playerState.targetWalkPoint = null;
+        SoundFX.commsBeep();
+
+        document.getElementById('proximityBanner').classList.add('hidden');
+        document.getElementById('modalLocationTag').textContent = target.locationName;
+        document.getElementById('modalTitle').textContent = `Rescue ${target.villagerName}`;
+        document.getElementById('modalStory').textContent = target.story;
+
+        document.getElementById('decisionChoicesContainer').classList.remove('hidden');
+        document.getElementById('miniChallengeContainer').classList.add('hidden');
+        document.getElementById('decisionOutcomeBox').classList.add('hidden');
+
+        document.getElementById('choiceButtonsList').innerHTML = target.choices
+          .map((ch, idx) => {
+            const badgeClass =
+              ch.type === 'risky'
+                ? 'bg-amber-400/20 text-amber-300 border-amber-400/40'
+                : 'bg-emerald-400/20 text-emerald-300 border-emerald-400/40';
+            return `
+              <button
+                type="button"
+                data-choice-idx="${idx}"
+                class="roblox-btn w-full text-left p-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border-2 border-slate-700 hover:border-sky-400 transition space-y-1"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="roblox-font font-bold text-sm sm:text-base text-white">${ch.label}</span>
+                  <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase border shrink-0 ${badgeClass}">
+                    ${ch.tag}
+                  </span>
+                </div>
+                <p class="text-xs text-slate-300">${ch.detail}</p>
+              </button>
+            `;
+          })
+          .join('');
+
+        document.getElementById('missionModal').classList.remove('hidden');
+      }
+
+      function closeDecisionModal() {
+        modalOpen = false;
+        activeMissionTarget = null;
+        pendingRiskyChoice = null;
+        document.getElementById('missionModal').classList.add('hidden');
+      }
+
+      function rescueTargetImmediately(target, outcomeMessage) {
+        if (!target || target.rescued) return;
+        target.rescued = true;
+        const entity = villagerEntities.find((v) => v.target.id === target.id);
+        if (entity) {
+          entity.cageMesh.visible = false;
+          entity.cageWire.visible = false;
+          entity.beaconMesh.visible = false;
+          entity.markerGroup.visible = false;
+          spawnBurst(
+            new THREE.Vector3(entity.group.position.x, 2.5, entity.group.position.z),
+            0x4ade80,
+            14
+          );
+          entity.group.position.set(target.plazaPos.x, 0, target.plazaPos.z);
+          entity.group.lookAt(0, 0, 0);
+        }
+        SoundFX.rescueFanfare();
+        evaluateMissionProgression();
+
+        if (modalOpen && activeMissionTarget && activeMissionTarget.id === target.id) {
+          document.getElementById('decisionChoicesContainer').classList.add('hidden');
+          document.getElementById('miniChallengeContainer').classList.add('hidden');
+          const outcomeBox = document.getElementById('decisionOutcomeBox');
+          outcomeBox.className = 'rounded-2xl p-4 border-2 bg-emerald-950/70 border-emerald-400 space-y-3';
+          document.getElementById('outcomeHeadline').className = 'roblox-font text-lg sm:text-xl font-bold text-emerald-300';
+          document.getElementById('outcomeHeadline').textContent = `RESCUED! ${target.villagerName} is Safe!`;
+          document.getElementById('outcomeText').className = 'text-xs sm:text-sm text-emerald-100 leading-relaxed';
+          document.getElementById('outcomeText').textContent = outcomeMessage;
+          outcomeBox.classList.remove('hidden');
+        } else {
+          showToast(`Gadget Hit! ${target.villagerName} rescued!`);
+        }
+      }
+
+      function startSpyCodeChallenge(choice) {
+        pendingRiskyChoice = choice;
+        document.getElementById('decisionChoicesContainer').classList.add('hidden');
+        document.getElementById('miniChallengeContainer').classList.remove('hidden');
+        document.getElementById('miniChallengePrompt').textContent = choice.challengePrompt;
+
+        const pool = ['HUSS', 'SPY', 'ZAP'];
+        targetSequence = [
+          pool[Math.floor(Math.random() * pool.length)],
+          pool[Math.floor(Math.random() * pool.length)],
+          pool[Math.floor(Math.random() * pool.length)],
+        ];
+        enteredSequence = [];
+        renderCodeSequence();
+      }
+
+      function renderCodeSequence() {
+        document.getElementById('miniChallengeProgress').textContent = `Entered ${enteredSequence.length} of 3`;
+        document.getElementById('targetCodeDisplay').innerHTML = targetSequence
+          .map((word, idx) => {
+            const solved = idx < enteredSequence.length;
+            return `<span class="px-3 py-1 rounded-lg text-xs font-black border ${
+              solved ? 'bg-emerald-400 text-slate-950 border-white' : 'bg-slate-800 text-amber-300 border-amber-400/40'
+            }">${word}</span>`;
+          })
+          .join('');
+      }
+
+      function renderMissionLogModal() {
+        const list = document.getElementById('missionLogList');
+        list.innerHTML = CAMPAIGN_MISSIONS.map((m) => {
+          const isCurrent = m.num === currentMissionNum && !m.completed;
+          const statusBadge = m.completed
+            ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-400 text-slate-950">COMPLETED</span>'
+            : isCurrent
+            ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-400 text-slate-950">ACTIVE</span>'
+            : '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400">UPCOMING</span>';
+
+          return `
+            <div class="p-4 rounded-2xl bg-slate-950 border-2 ${isCurrent ? 'border-amber-400' : 'border-white/10'} space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="roblox-font font-bold text-base text-white">${m.title}</span>
+                ${statusBadge}
+              </div>
+              <p class="text-xs text-slate-300 leading-relaxed">${m.summary}</p>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function triggerVictoryCelebration() {
+        victoryShown = true;
+        exitPointerLockIfActive();
+        SoundFX.victoryGrand();
+        const colors = [0xfacc15, 0x38bdf8, 0x4ade80, 0xf43f5e, 0xa855f7];
+        for (let i = 0; i < 95; i++) {
+          const mesh = makeBox(
+            0.35, 0.35, 0.12, colors[i % colors.length],
+            (Math.random() - 0.5) * 28, 12 + Math.random() * 14, (Math.random() - 0.5) * 28,
+            false, false
+          );
+          scene.add(mesh);
+          confettiParticles.push({
+            mesh,
+            vy: -2.2 - Math.random() * 2.5,
+            vx: (Math.random() - 0.5) * 2,
+            vz: (Math.random() - 0.5) * 2,
+            rotSpeed: (Math.random() - 0.5) * 6,
+          });
+        }
+        document.getElementById('victoryStealthStat').textContent = `${shieldScore}%`;
+        document.getElementById('victoryModal').classList.remove('hidden');
+      }
+
+      function resetEntireGame() {
+        CAMPAIGN_MISSIONS.forEach((m) => (m.completed = false));
+        currentMissionNum = 1;
+        RESCUE_TARGETS.forEach((t) => (t.rescued = false));
+        villagerEntities.forEach((v) => {
+          v.cageMesh.visible = true;
+          v.cageWire.visible = true;
+          v.beaconMesh.visible = true;
+          v.markerGroup.visible = true;
+          v.group.position.set(v.target.trapPos.x, 0, v.target.trapPos.z);
+          v.group.rotation.set(0, 0, 0);
+        });
+
+        mansionDoors.isOpen = false;
+        mansionDoors.openProgress = 0;
+        if (mansionDoors.colliderIndex >= 0) colliders[mansionDoors.colliderIndex].active = true;
+
+        megaBot.active = false;
+        megaBot.defeated = false;
+        megaBot.hp = 100;
+        if (megaBot.group) {
+          megaBot.group.visible = false;
+          megaBot.hpBarMesh.scale.x = 1;
+        }
+
+        confettiParticles.forEach((p) => scene.remove(p.mesh));
+        confettiParticles.length = 0;
+
+        shieldScore = 100;
+        victoryShown = false;
+        playerState.pos.set(0, 0, 10);
+        playerState.velY = 0;
+        playerState.targetWalkPoint = null;
+        document.getElementById('victoryModal').classList.add('hidden');
+        updateHud();
+        showToast('New 3-Mission Campaign Started!');
+      }
+
+      // ==========================================
+      // 10. EVENT LISTENERS (MOUSE LOCK, WEAPONS, KEYBOARD, TOUCH)
+      // ==========================================
+      function bindEvents() {
+        document.getElementById('btnStartMission').addEventListener('click', () => {
+          SoundFX.init();
+          SoundFX.rescueFanfare();
+          gameStarted = true;
+          document.getElementById('titleScreen').classList.add('hidden');
+          document.getElementById('topHud').classList.remove('hidden');
+          document.getElementById('bottomControls').classList.remove('hidden');
+          document.getElementById('crosshair').classList.remove('hidden');
+          updateHud();
+          if (canvas.requestPointerLock) {
+            try { canvas.requestPointerLock(); } catch (err) {}
+          }
+        });
+
+        // Pointer Lock Listeners
+        document.addEventListener('pointerlockchange', updatePointerLockUI);
+        document.getElementById('btnMouseLockStatus').addEventListener('click', () => {
+          if (canvas.requestPointerLock && !modalOpen) {
+            try { canvas.requestPointerLock(); } catch (err) {}
+          }
+        });
+
+        // Weapon Hotbar Clicks
+        document.querySelectorAll('.weapon-slot').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = parseInt(btn.getAttribute('data-weapon-idx'), 10);
+            selectWeapon(idx);
+          });
+        });
+
+        // Mission Log Modal
+        document.getElementById('btnOpenMissionLog').addEventListener('click', () => {
+          exitPointerLockIfActive();
+          renderMissionLogModal();
+          document.getElementById('missionLogModal').classList.remove('hidden');
+        });
+        document.getElementById('btnCloseMissionLog').addEventListener('click', () => {
+          document.getElementById('missionLogModal').classList.add('hidden');
+        });
+
+        // Sound Toggle
+        document.getElementById('btnToggleSound').addEventListener('click', () => {
+          SoundFX.enabled = !SoundFX.enabled;
+          document.getElementById('iconSoundOn').classList.toggle('hidden', !SoundFX.enabled);
+          document.getElementById('iconSoundOff').classList.toggle('hidden', SoundFX.enabled);
+          if (SoundFX.enabled) SoundFX.commsBeep();
+        });
+
+        // Quick Warp to Next Objective
+        document.getElementById('btnQuickTravel').addEventListener('click', () => {
+          if (!gameStarted || modalOpen) return;
+          if (currentMissionNum === 3 && megaBot.active && !megaBot.defeated) {
+            playerState.pos.set(0, 0, -16);
+            SoundFX.gadgetZap();
+            showToast("Warped to Mayor's Courtyard Boss Arena!");
+            return;
+          }
+          let next = RESCUE_TARGETS.find((t) => !t.rescued && t.missionNum === currentMissionNum);
+          if (!next) next = RESCUE_TARGETS.find((t) => !t.rescued);
+          if (!next) {
+            playerState.pos.set(0, 0, 8);
+            showToast('Warped to Town Plaza!');
+            return;
+          }
+          if (next.missionNum === 2 && !mansionDoors.isOpen) {
+            openMayorMansionDoors();
+          }
+          playerState.pos.set(next.trapPos.x, 0, next.trapPos.z + 4.2);
+          playerState.targetWalkPoint = null;
+          SoundFX.gadgetZap();
+          showToast(`Jet-warped near ${next.villagerName}!`);
+        });
+
+        // Proximity Interact Button
+        document.getElementById('btnInteractPrompt').addEventListener('click', () => {
+          if (!nearbyInteractable) return;
+          if (nearbyInteractable.type === 'door') {
+            openMayorMansionDoors();
+          } else if (nearbyInteractable.type === 'rescue') {
+            openDecisionModal(nearbyInteractable.data);
+          }
+        });
+
+        // Tactical Decision Choices
+        document.getElementById('choiceButtonsList').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-choice-idx]');
+          if (!btn || !activeMissionTarget) return;
+          const idx = parseInt(btn.getAttribute('data-choice-idx'), 10);
+          const choice = activeMissionTarget.choices[idx];
+          if (!choice) return;
+
+          if (choice.type === 'smart') {
+            SoundFX.gadgetZap();
+            rescueTargetImmediately(activeMissionTarget, choice.outcome);
+          } else {
+            SoundFX.commsBeep();
+            startSpyCodeChallenge(choice);
+          }
+        });
+
+        // Spy Code Mini-Challenge Buttons
+        document.querySelectorAll('[data-code-btn]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!pendingRiskyChoice || !activeMissionTarget) return;
+            const code = btn.getAttribute('data-code-btn');
+            const expected = targetSequence[enteredSequence.length];
+            if (code === expected) {
+              SoundFX.gadgetZap();
+              enteredSequence.push(code);
+              renderCodeSequence();
+              if (enteredSequence.length === targetSequence.length) {
+                rescueTargetImmediately(activeMissionTarget, pendingRiskyChoice.outcome);
+              }
+            } else {
+              SoundFX.errorBuzz();
+              shieldScore = Math.max(40, shieldScore - 10);
+              updateHud();
+              enteredSequence = [];
+              renderCodeSequence();
+              showToast('Code reset — match the target sequence!');
+            }
+          });
+        });
+
+        document.getElementById('btnCloseMissionModal').addEventListener('click', closeDecisionModal);
+        document.getElementById('btnContinueAfterRescue').addEventListener('click', closeDecisionModal);
+        document.getElementById('btnExploreFreeRoam').addEventListener('click', () => {
+          document.getElementById('victoryModal').classList.add('hidden');
+          playerState.pos.set(0, 0, 8.5);
+        });
+        document.getElementById('btnReplayMission').addEventListener('click', resetEntireGame);
+
+        // Keyboard Controls (WASD, 1-4 Weapons, F Fire, E Interact, Space Jump)
+        window.addEventListener('keydown', (e) => {
+          const k = e.key.toLowerCase();
+          if (k === 'w' || e.key === 'ArrowUp') { keys.w = true; playerState.targetWalkPoint = null; }
+          if (k === 's' || e.key === 'ArrowDown') { keys.s = true; playerState.targetWalkPoint = null; }
+          if (k === 'a' || e.key === 'ArrowLeft') { keys.a = true; playerState.targetWalkPoint = null; }
+          if (k === 'd' || e.key === 'ArrowRight') { keys.d = true; playerState.targetWalkPoint = null; }
+          if (e.key === 'Shift') keys.shift = true;
+          if (e.code === 'Space') { e.preventDefault(); triggerJump(); }
+          if (k === '1') selectWeapon(0);
+          if (k === '2') selectWeapon(1);
+          if (k === '3') selectWeapon(2);
+          if (k === '4') selectWeapon(3);
+          if (k === 'f') fireActiveGadget();
+          if (k === 'e' && nearbyInteractable && !modalOpen) {
+            if (nearbyInteractable.type === 'door') openMayorMansionDoors();
+            else if (nearbyInteractable.type === 'rescue') openDecisionModal(nearbyInteractable.data);
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          const k = e.key.toLowerCase();
+          if (k === 'w' || e.key === 'ArrowUp') keys.w = false;
+          if (k === 's' || e.key === 'ArrowDown') keys.s = false;
+          if (k === 'a' || e.key === 'ArrowLeft') keys.a = false;
+          if (k === 'd' || e.key === 'ArrowRight') keys.d = false;
+          if (e.key === 'Shift') keys.shift = false;
+        });
+
+        // Touch D-Pad & Action Buttons
+        document.querySelectorAll('.dpad-btn').forEach((btn) => {
+          const dir = btn.getAttribute('data-dpad');
+          const setDir = (val) => {
+            if (val) playerState.targetWalkPoint = null;
+            if (dir === 'up') keys.w = val;
+            if (dir === 'down') keys.s = val;
+            if (dir === 'left') keys.a = val;
+            if (dir === 'right') keys.d = val;
+          };
+          btn.addEventListener('pointerdown', (e) => { e.preventDefault(); setDir(true); });
+          btn.addEventListener('pointerup', () => setDir(false));
+          btn.addEventListener('pointerleave', () => setDir(false));
+        });
+
+        document.getElementById('btnTouchFire').addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          fireActiveGadget();
+        });
+        document.getElementById('btnTouchJump').addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          triggerJump();
+        });
+        const sprintBtn = document.getElementById('btnTouchSprint');
+        sprintBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); keys.shift = true; });
+        sprintBtn.addEventListener('pointerup', () => (keys.shift = false));
+        sprintBtn.addEventListener('pointerleave', () => (keys.shift = false));
+
+        // Canvas Pointer Lock + Mouse Move + Left-Click Fire
+        canvas.addEventListener('mousedown', (e) => {
+          if (!gameStarted || modalOpen) return;
+          if (document.pointerLockElement !== canvas) {
+            if (canvas.requestPointerLock) {
+              try { canvas.requestPointerLock(); } catch (err) {}
+            }
+            cameraState.isDragging = true;
+            cameraState.dragMoved = false;
+            cameraState.lastX = e.clientX;
+            cameraState.lastY = e.clientY;
+          } else if (e.button === 0) {
+            // Left-click fires active Spy Gadget when mouse is locked!
+            fireActiveGadget();
+          }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!gameStarted || modalOpen) return;
+          if (document.pointerLockElement === canvas) {
+            cameraState.yaw -= (e.movementX || 0) * 0.0032;
+            cameraState.pitch = Math.max(0.12, Math.min(1.12, cameraState.pitch + (e.movementY || 0) * 0.0028));
+          } else if (cameraState.isDragging) {
+            const dx = e.clientX - cameraState.lastX;
+            const dy = e.clientY - cameraState.lastY;
+            if (Math.abs(dx) > 4 || Math.abs(dy) > 4) cameraState.dragMoved = true;
+            cameraState.yaw -= dx * 0.0065;
+            cameraState.pitch = Math.max(0.12, Math.min(1.12, cameraState.pitch + dy * 0.005));
+            cameraState.lastX = e.clientX;
+            cameraState.lastY = e.clientY;
+          }
+        });
+
+        window.addEventListener('mouseup', () => {
+          cameraState.isDragging = false;
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+          cameraState.distance = Math.max(6.5, Math.min(24, cameraState.distance + e.deltaY * 0.01));
+        }, { passive: true });
+
+        window.addEventListener('resize', () => {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+      }
+
+      // ==========================================
+      // 11. MAIN 60FPS GAME & PROJECTILE LOOP
+      // ==========================================
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        if (fireCooldownTimer > 0) fireCooldownTimer = Math.max(0, fireCooldownTimer - dt);
+        if (weaponRecoil > 0) weaponRecoil = Math.max(0, weaponRecoil - dt * 5);
+
+        // Animate Mansion Double Doors swinging open
+        if (mansionDoors.isOpen && mansionDoors.openProgress < 1) {
+          mansionDoors.openProgress = Math.min(1, mansionDoors.openProgress + dt * 2.2);
+          mansionDoors.leftDoor.rotation.y = -mansionDoors.openProgress * (Math.PI * 0.55);
+          mansionDoors.rightDoor.rotation.y = mansionDoors.openProgress * (Math.PI * 0.55);
+        }
+
+        // Animate Plaza Emblem
+        animatedProps.forEach((prop) => {
+          if (prop.type === 'spin') {
+            prop.mesh.rotation.y += prop.speed * dt;
+            prop.mesh.position.y = 2.9 + Math.sin(elapsed * 2.5) * 0.15;
+          }
+        });
+
+        // Animate Villagers
+        villagerEntities.forEach((v, idx) => {
+          if (!v.target.rescued) {
+            v.markerGroup.rotation.y += 2.2 * dt;
+            v.markerGroup.position.y = 6.0 + Math.sin(elapsed * 3.5 + idx) * 0.35;
+            v.char.root.position.y = Math.abs(Math.sin(elapsed * 4 + idx)) * 0.22;
+          } else {
+            v.char.root.position.y = Math.abs(Math.sin(elapsed * 5 + idx)) * 0.45;
+            v.char.leftArmPivot.rotation.x = -2.6 + Math.sin(elapsed * 10) * 0.25;
+            v.char.rightArmPivot.rotation.x = -2.6 - Math.sin(elapsed * 10) * 0.25;
+          }
+        });
+
+        // Animate Patrolling Security Bots
+        patrolBots.forEach((bot) => {
+          if (bot.stunTimer > 0) {
+            bot.stunTimer -= dt;
+            bot.trapSphere.visible = true;
+            bot.trapSphere.rotation.y += 3 * dt;
+          } else {
+            bot.trapSphere.visible = false;
+            const offset = Math.sin(elapsed * 1.4 + bot.phase) * bot.range;
+            if (bot.axis === 'x') {
+              bot.group.position.x = bot.x + offset;
+              bot.group.rotation.y = Math.cos(elapsed * 1.4 + bot.phase) >= 0 ? Math.PI / 2 : -Math.PI / 2;
+            } else {
+              bot.group.position.z = bot.z + offset;
+              bot.group.rotation.y = Math.cos(elapsed * 1.4 + bot.phase) >= 0 ? 0 : Math.PI;
+            }
+          }
+        });
+
+        // Animate Mission 3 Mega-Bot Boss
+        if (megaBot.active && !megaBot.defeated && megaBot.group) {
+          if (megaBot.stunTimer > 0) {
+            megaBot.stunTimer -= dt;
+            megaBot.group.rotation.y += 8 * dt;
+          } else {
+            megaBot.pos.x = Math.sin(elapsed * 1.2) * 10;
+            megaBot.group.position.copy(megaBot.pos);
+            megaBot.group.lookAt(playerState.pos.x, 0, playerState.pos.z);
+          }
+        }
+
+        // Update Active Spy Projectiles & Check Hits!
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          p.life -= dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+
+          let hitSomething = false;
+
+          // 1. Check hit on Trapped Villager Cages (Gadgets unlock cages directly!)
+          for (const v of villagerEntities) {
+            if (v.target.rescued) continue;
+            if (p.mesh.position.distanceTo(new THREE.Vector3(v.group.position.x, 2.3, v.group.position.z)) < 2.6) {
+              hitSomething = true;
+              rescueTargetImmediately(
+                v.target,
+                `Direct hit with Agent Huss's ${p.weapon.name}! The trap lock popped wide open!`
+              );
+              break;
+            }
+          }
+
+          // 2. Check hit on Mayor's Mansion Doors
+          if (!hitSomething && !mansionDoors.isOpen && p.mesh.position.distanceTo(new THREE.Vector3(0, 2.5, -34)) < 3.4) {
+            hitSomething = true;
+            openMayorMansionDoors();
+          }
+
+          // 3. Check hit on Patrolling Bots
+          if (!hitSomething) {
+            for (const bot of patrolBots) {
+              if (p.mesh.position.distanceTo(new THREE.Vector3(bot.group.position.x, 1.8, bot.group.position.z)) < 2.1) {
+                hitSomething = true;
+                bot.stunTimer = 7.0;
+                bot.trapSphere.material.color.setHex(p.weapon.color);
+                SoundFX.gadgetZap();
+                showToast(`Security Bot trapped with ${p.weapon.name}!`);
+                break;
+              }
+            }
+          }
+
+          // 4. Check hit on Mission 3 Boss Mega-Bot
+          if (!hitSomething && megaBot.active && !megaBot.defeated) {
+            if (p.mesh.position.distanceTo(new THREE.Vector3(megaBot.pos.x, 3.2, megaBot.pos.z)) < 3.4) {
+              hitSomething = true;
+              const dmg = p.weapon.id === 'emp' ? 35 : 25;
+              megaBot.hp = Math.max(0, megaBot.hp - dmg);
+              megaBot.stunTimer = 0.6;
+              megaBot.hpBarMesh.scale.x = Math.max(0.01, megaBot.hp / megaBot.maxHp);
+              SoundFX.gadgetZap();
+              updateHud();
+              if (megaBot.hp <= 0) {
+                megaBot.defeated = true;
+                megaBot.group.visible = false;
+                spawnBurst(new THREE.Vector3(megaBot.pos.x, 3.5, megaBot.pos.z), 0xfacc15, 28);
+                evaluateMissionProgression();
+              } else {
+                showToast(`Mega-Bot overloaded! (${megaBot.hp}% left)`);
+              }
+            }
+          }
+
+          if (hitSomething || p.life <= 0) {
+            spawnBurst(p.mesh.position, p.weapon.color, 8);
+            scene.remove(p.mesh);
+            projectiles.splice(i, 1);
+          }
+        }
+
+        // Update Burst Particles & Confetti
+        for (let i = burstParticles.length - 1; i >= 0; i--) {
+          const bp = burstParticles[i];
+          bp.life -= dt;
+          bp.mesh.position.addScaledVector(bp.vel, dt);
+          bp.vel.y -= 18 * dt;
+          bp.mesh.scale.setScalar(Math.max(0.01, bp.life * 1.8));
+          if (bp.life <= 0) {
+            scene.remove(bp.mesh);
+            burstParticles.splice(i, 1);
+          }
+        }
+
+        confettiParticles.forEach((p) => {
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.x += p.rotSpeed * dt;
+          if (p.mesh.position.y < 0.2) p.mesh.position.y = 18 + Math.random() * 8;
+        });
+
+        // Player Movement & Limb Animations
+        let moveX = 0;
+        let moveZ = 0;
+
+        if (gameStarted && !modalOpen) {
+          const forwardX = -Math.sin(cameraState.yaw);
+          const forwardZ = -Math.cos(cameraState.yaw);
+          const rightX = Math.cos(cameraState.yaw);
+          const rightZ = -Math.sin(cameraState.yaw);
+
+          if (keys.w) { moveX += forwardX; moveZ += forwardZ; }
+          if (keys.s) { moveX -= forwardX; moveZ -= forwardZ; }
+          if (keys.d) { moveX += rightX; moveZ += rightZ; }
+          if (keys.a) { moveX -= rightX; moveZ -= rightZ; }
+        }
+
+        const isMoving = Math.hypot(moveX, moveZ) > 0.01;
+        if (isMoving) {
+          const len = Math.hypot(moveX, moveZ);
+          moveX /= len;
+          moveZ /= len;
+
+          const speed = keys.shift ? 16.0 : 10.5;
+          const nextX = playerState.pos.x + moveX * speed * dt;
+          const nextZ = playerState.pos.z + moveZ * speed * dt;
+
+          if (!checkCollision(nextX, playerState.pos.z)) playerState.pos.x = nextX;
+          if (!checkCollision(playerState.pos.x, nextZ)) playerState.pos.z = nextZ;
+
+          const targetRot = Math.atan2(moveX, moveZ);
+          let diff = targetRot - playerState.rotY;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          playerState.rotY += diff * Math.min(1, dt * 14);
+
+          playerState.walkCycle += dt * (keys.shift ? 16 : 11);
+          const swing = Math.sin(playerState.walkCycle) * 0.75;
+          agentHuss.leftLegPivot.rotation.x = swing;
+          agentHuss.rightLegPivot.rotation.x = -swing;
+          agentHuss.leftArmPivot.rotation.x = -swing * 0.8;
+
+          playerState.stepTimer += dt;
+          if (playerState.onGround && playerState.stepTimer > (keys.shift ? 0.24 : 0.34)) {
+            playerState.stepTimer = 0;
+            SoundFX.step();
+          }
+        } else {
+          agentHuss.leftLegPivot.rotation.x *= 0.82;
+          agentHuss.rightLegPivot.rotation.x *= 0.82;
+          agentHuss.leftArmPivot.rotation.x = Math.sin(elapsed * 2.5) * 0.06;
+        }
+
+        // Right arm aims forward holding the selected Spy Weapon + recoil kick
+        agentHuss.rightArmPivot.rotation.x = -1.25 + weaponRecoil * 0.45;
+
+        // Vertical Jump & Gravity
+        if (!playerState.onGround) {
+          playerState.pos.y += playerState.velY * dt;
+          playerState.velY -= 32 * dt;
+          if (playerState.pos.y <= 0) {
+            playerState.pos.y = 0;
+            playerState.velY = 0;
+            playerState.onGround = true;
+          }
+        }
+
+        agentHuss.root.position.copy(playerState.pos);
+        agentHuss.root.rotation.y = playerState.rotY;
+
+        // Smooth 3rd-Person Camera Follow
+        if (!gameStarted) {
+          cameraState.yaw += dt * 0.22;
+        }
+        const camOffsetX = Math.sin(cameraState.yaw) * Math.cos(cameraState.pitch) * cameraState.distance;
+        const camOffsetY = Math.sin(cameraState.pitch) * cameraState.distance + 2.4;
+        const camOffsetZ = Math.cos(cameraState.yaw) * Math.cos(cameraState.pitch) * cameraState.distance;
+
+        const desiredCamPos = new THREE.Vector3(
+          playerState.pos.x + camOffsetX,
+          playerState.pos.y + camOffsetY,
+          playerState.pos.z + camOffsetZ
+        );
+        camera.position.lerp(desiredCamPos, Math.min(1, dt * 12));
+        camera.lookAt(playerState.pos.x, playerState.pos.y + 2.4, playerState.pos.z);
+
+        if (gameStarted) {
+          updateRadarAndProximity();
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      window.onload = function () {
+        buildWorld();
+        buildMegaBot();
+        bindEvents();
+        updateHud();
+        animate();
+      };
+    })();
+  </script>
+</body>
+</html>
